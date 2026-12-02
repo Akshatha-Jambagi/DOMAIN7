@@ -1,0 +1,329 @@
+trigger:
+  branches:
+    include:
+      - master
+  paths:
+    exclude:
+      - .github/workflows/*
+      - pipelines/arm/*
+      - pipelines/infrastructure.yml
+      - README.md
+
+pr:
+  paths:
+    exclude:
+      - .github/workflows/*
+      - pipelines/arm/*
+      - pipelines/infrastructure.yml
+      - README.md
+
+pool:
+  vmImage: "ubuntu-latest"
+
+variables:
+- group: Cloudflare
+- name: Major
+  value: 2
+- name: Minor
+  value: 1
+- name: npm_cache
+  value: $(Build.SourcesDirectory)/node_modules
+- name: PrNumber
+  value: $(System.PullRequest.PullRequestNumber)
+- name: PrPatch
+  value: $[counter(variables['System.PullRequest.PullRequestNumber'], 0)]
+- name: Version
+  value: ""
+
+stages:
+  - stage: Setup
+    jobs:
+      - job: NodeSteps
+        dependsOn: []
+        displayName: Node
+        steps:
+          - task: UseNode@1
+            inputs:
+              version: "24.x"
+            displayName: "Install Node.js"
+          - task: Cache@2
+            inputs:
+              key: "npm | “$(Agent.OS)” | $(Build.SourcesDirectory)/package-lock.json"
+              path: "$(npm_cache)"
+              cacheHitVar: "CacheRestored"
+            displayName: npm package cache
+          - task: npmAuthenticate@0
+            inputs:
+              workingFile: $(Build.SourcesDirectory)/.npmrc
+            displayName: "Authenticate to Azure Artifacts feed"
+          - script: npm ci
+            displayName: "Prepare"
+      - job: Version
+        dependsOn: []
+        displayName: Versioning
+        steps:
+          - task: Bash@3
+            displayName: "Determine PR Version"
+            inputs:
+              targetType: inline
+              script: echo "##vso[task.setvariable variable=Version]$(Major).$(Minor).0-Pr$(PrNumber)+$(PrPatch)"
+            condition: and(succeeded(), ne(variables['Build.SourceBranch'], 'refs/heads/master'))
+          - task: Bash@3
+            displayName: "Determine MASTER Version"
+            inputs:
+              targetType: inline
+              script: echo "##vso[task.setvariable variable=Version]$(Major).$(Minor).$(PrPatch)"
+            condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'))
+          - task: Bash@3
+            displayName: "Set build version."
+            inputs:
+              targetType: inline
+              script: |
+                echo "The version is: $(Version)"
+                echo "##vso[Build.UpdateBuildNumber]$(Version)"
+  - stage: Build
+    displayName: Build & Compile
+    dependsOn: Setup
+    jobs:
+      - job: compile
+        dependsOn: []
+        displayName: Compile Typescript
+        steps:
+          - task: Cache@2
+            inputs:
+              key: "npm | “$(Agent.OS)” | $(Build.SourcesDirectory)/package-lock.json"
+              path: "$(npm_cache)"
+              cacheHitVar: "CacheRestored"
+            displayName: npm package cache
+          - script: npm run typescript-compile
+      - job: webpack
+        dependsOn: []
+        displayName: WebPack
+        steps:
+          - task: Cache@2
+            inputs:
+              key: "npm | “$(Agent.OS)” | $(Build.SourcesDirectory)/package-lock.json"
+              path: "$(npm_cache)"
+              cacheHitVar: "CacheRestored"
+            displayName: "Cache npm packages"
+          - script: npm run build
+          - script: |
+              mkdir deployment
+              cp -R "$(System.DefaultWorkingDirectory)/dist" "$(System.DefaultWorkingDirectory)/deployment/dist"
+              cp -R "$(System.DefaultWorkingDirectory)/functions" "$(System.DefaultWorkingDirectory)/deployment/functions"
+              cp -R "$(System.DefaultWorkingDirectory)/package-lock.json" "$(System.DefaultWorkingDirectory)/deployment/package-lock.json"
+              cp -R "$(System.DefaultWorkingDirectory)/package.json" "$(System.DefaultWorkingDirectory)/deployment/package.json"
+              cp -R "$(System.DefaultWorkingDirectory)/tsconfig.json" "$(System.DefaultWorkingDirectory)/deployment/tsconfig.json"
+              cp -R "$(System.DefaultWorkingDirectory)/.npmrc" "$(System.DefaultWorkingDirectory)/deployment/.npmrc"
+            displayName: prepare a deployment directory
+          - task: ArchiveFiles@2
+            displayName: create zip archive
+            inputs:
+              rootFolderOrFile: "$(System.DefaultWorkingDirectory)/deployment/"
+              includeRootFolder: false
+              archiveType: "zip"
+              archiveFile: "$(Build.ArtifactStagingDirectory)/$(Build.BuildId).dist.zip"
+              replaceExistingArchive: true
+          - task: PublishPipelineArtifact@1
+            displayName: "publish zip archive"
+            inputs:
+              targetPath: "$(Build.ArtifactStagingDirectory)/$(Build.BuildId).dist.zip"
+              artifact: dist
+              publishLocation: "pipeline"
+          - task: CopyFiles@2
+            displayName: "Copy tests"
+            inputs:
+              Contents: "e2e/**/*"
+              TargetFolder: "$(Build.ArtifactStagingDirectory)"
+          - task: PublishBuildArtifacts@1
+            displayName: "Publish tests"
+            inputs:
+              PathtoPublish: "$(build.artifactStagingDirectory)"
+              ArtifactName: "e2e"
+              publishLocation: "container"
+  
+  - stage: Lint
+    dependsOn: Setup
+    displayName: Lint
+    jobs:
+      - job: ESLint
+        displayName: ESLint
+        steps:
+          - task: Cache@2
+            inputs:
+              cacheHitVar: "CacheRestored"
+              key: "npm | “$(Agent.OS)” | $(Build.SourcesDirectory)/package-lock.json"
+              path: "$(npm_cache)"
+            displayName: npm package cache
+          - script: npm run eslint-ci
+            displayName: "Running ESLint"
+
+  - stage: UnitTests
+    dependsOn: Setup
+    jobs:
+      - job: UnitTests
+        strategy:
+            parallel: 12
+        displayName: Unit tests
+        steps:
+          - task: Cache@2
+            inputs:
+              key: "npm | “$(Agent.OS)” | $(Build.SourcesDirectory)/package-lock.json"
+              path: "$(npm_cache)"
+              cacheHitVar: "CacheRestored"
+          - script: |
+                npm run test-ci -- --shard=$(System.JobPositionInPhase)/$(System.TotalJobsInPhase)
+          - task: PublishTestResults@2
+            displayName: 'Publish Unit Test Results'
+            condition: always()
+            inputs:
+              testRunTitle: 'Test shard $(System.JobPositionInPhase)/$(System.TotalJobsInPhase)'
+              testResultsFiles: junit.xml
+              
+  - stage: UiTests
+    lockBehavior: sequential
+    displayName: UI Tests
+    dependsOn:
+      - Build
+    jobs:
+      - job: CheckPRApproval
+        displayName: 'Check PR Approval'
+        condition: ne(variables['Build.SourceBranch'], 'refs/heads/master')
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - script: |
+              #!/bin/bash
+              GITHUB_TOKEN=$(System.AccessToken)
+              PR_NUMBER=$(System.PullRequest.PullRequestNumber)
+              
+              # Use GitHub API to get PR review status
+              REVIEWS=$(curl -v -H "Authorization: token $(TOKEN)" -H "Accept: application/vnd.github.v3+json" "https://api.github.com/repos/brighthr/WebApp/pulls/$PR_NUMBER/reviews?per_page=100&page=1")
+              
+              # Log the full curl request and response
+              echo "Curl request and response:"
+              echo "$REVIEWS"
+
+              NOT_FOUND=$(echo $REVIEWS | jq 'select(.message == "Not Found" and .status == "404")' | wc -l)
+
+              if [ "$NOT_FOUND" -gt "0" ]; then
+                echo "PR not found - assuming approved master build and PR was merged and removed"
+                echo "##vso[task.setvariable variable=PRApproved;isOutput=true]true"
+              else
+                # Use jq to check if any review has a state of "APPROVED"
+                APPROVED=$(echo $REVIEWS | jq '.[] | select(.state == "APPROVED") | .state' | wc -l)
+                
+                if [ "$APPROVED" -gt "0" ]; then
+                  echo "PR approved"
+                  echo "##vso[task.setvariable variable=PRApproved;isOutput=true]true"
+                else
+                  echo "PR not approved - Rerun once approved to trigger E2E tests"
+                  echo "##vso[task.setvariable variable=PRApproved;isOutput=true]false"
+                  exit 1
+                fi
+              fi
+            name: CheckApprovalStatus
+            env:
+              System.AccessToken: $(System.AccessToken)
+            displayName: 'Check PR Approval Status'
+      - job: Deploy
+        dependsOn:
+          - CheckPRApproval
+        displayName: Deploy to Cloudflare
+        variables:
+          PRApproved: $[ dependencies.CheckPRApproval.outputs['CheckApprovalStatus.PRApproved'] ]
+        # This condition allows Deploy to run if CheckPRApproval is either skipped or succeeded and PRApproved is true
+        condition: or(eq(dependencies.CheckPRApproval.result, 'Skipped'), succeeded('CheckPRApproval'))
+        steps:
+          - task: Cache@2
+            inputs:
+              key: "npm | “$(Agent.OS)” | $(Build.SourcesDirectory)/package-lock.json"
+              path: "$(npm_cache)"
+              cacheHitVar: "CacheRestored"
+            displayName: npm package cache
+          - task: DownloadPipelineArtifact@2
+            inputs:
+              artifactName: "dist"
+              buildType: "current"
+              targetPath: "$(Pipeline.Workspace)/deploy"
+          - task: ExtractFiles@1
+            displayName: Extract archive
+            inputs:
+              archiveFilePatterns: "$(Pipeline.Workspace)/deploy/$(Build.BuildId).dist.zip"
+              destinationFolder: "$(System.DefaultWorkingDirectory)/deploy/app"
+              overwriteExistingFiles: true
+          - script: |
+              foo="$(Build.BuildNumber)"
+              branch=${foo//\./-}
+              branch=${branch//\+/-}
+              output=$(npx wrangler pages deploy dist --branch=$branch --project-name=brighthr)
+              echo $output
+              baseUrl=$(echo $output | awk -F' ' '{print $NF}')
+              echo "##vso[task.setvariable variable=BASE_URL;isOutput=true]$baseUrl"
+            name: deployToCloudflare
+            env:
+              CLOUDFLARE_ACCOUNT_ID: $(CLOUDFLARE_ACCOUNT_ID)
+              CLOUDFLARE_API_TOKEN: $(CLOUDFLARE_API_TOKEN)
+            retryCountOnTaskFailure: 2
+            workingDirectory: "$(System.DefaultWorkingDirectory)/deploy/app"
+      - job: RunE2ETests
+        displayName: Run E2E tests
+        dependsOn: Deploy
+        condition: succeeded('Deploy')
+        # A failed test fails its shard, so "Rerun failed jobs" re-runs only the shards that failed.
+        timeoutInMinutes: 30
+        strategy:
+          parallel: 6
+        container:
+          image: mcr.microsoft.com/playwright:v1.62.1-jammy
+        variables:
+          BASE_URL: $[ dependencies.Deploy.outputs['deployToCloudflare.BASE_URL'] ]
+          ENVIRONMENT: E2E
+          npm_config_cache: $(Pipeline.Workspace)/.npm
+        steps:
+          - checkout: self
+          - script: |
+              echo "Running tests against URL: $(BASE_URL)"
+              echo "ENVIRONMENT: $ENVIRONMENT"
+              echo "API_IDENTITY_URL: ${API_IDENTITY_URL:-<not set, derived from ENVIRONMENT>}"
+            displayName: 'Echo test URLs'
+            env:
+              API_IDENTITY_URL: $(API_IDENTITY_URL)
+          - task: npmAuthenticate@0
+            displayName: 'npm authenticate'
+            inputs:
+              workingFile: playwright/.npmrc
+          - task: Cache@2
+            displayName: 'Cache npm packages'
+            inputs:
+              key: 'npm | "$(Agent.OS)" | playwright/package-lock.json'
+              restoreKeys: |
+                npm | "$(Agent.OS)"
+              path: $(npm_config_cache)
+          - script: npm ci
+            workingDirectory: playwright
+            displayName: 'Install dependencies'
+          - script: |
+              npx playwright test \
+                --grep "@smoke\b|@regression" \
+                --grep-invert "@quarantine" \
+                --shard=$(System.JobPositionInPhase)/$(System.TotalJobsInPhase)
+            workingDirectory: playwright
+            displayName: 'Run Playwright tests'
+            env:
+              BASE_URL: $(BASE_URL)
+              PASSWORD: $(COMMON_PASSWORD)
+              ACCESS_TOKEN_CLIENT_ID: $(ACCESS_TOKEN_CLIENT_ID)
+              ACCESS_TOKEN_CLIENT_SECRET: $(ACCESS_TOKEN_CLIENT_SECRET)
+              API_IDENTITY_URL: $(API_IDENTITY_URL)
+              CLIENT_ID: $(CLIENT_ID)
+              CLIENT_SECRET: $(CLIENT_SECRET)
+              CACHE_COMPANY: 'true'
+              TZ: 'Europe/London'
+          - task: PublishTestResults@2
+            displayName: 'Publish test results'
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: 'JUnit'
+              testResultsFiles: 'playwright/playwright-report/results.xml'
+              testRunTitle: 'E2E tests shard $(System.JobPositionInPhase)/$(System.TotalJobsInPhase)'

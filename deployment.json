@@ -1,0 +1,349 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "rgLocation": {
+      "defaultValue": "West Europe",
+      "type": "string"
+    },
+    "rgName": {
+      "defaultValue": null,
+      "type": "string"
+    },
+    "staticWebAppName": {
+      "defaultValue": null,
+      "type": "string"
+    }
+  },
+  "variables": {},
+  "resources": [
+    {
+      "type": "Microsoft.Resources/resourceGroups",
+      "apiVersion": "2021-04-01",
+      "name": "[parameters('rgName')]",
+      "location": "[parameters('rgLocation')]",
+      "properties": {}
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2021-04-01",
+      "name": "storageDeployment",
+      "resourceGroup": "[parameters('rgName')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/resourceGroups/', parameters('rgName'))]"
+      ],
+      "properties": {
+        "mode": "Incremental",
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {},
+          "variables": {},
+          "resources": [
+            {
+              "type": "Microsoft.Web/staticSites",
+              "apiVersion": "2021-01-15",
+              "name": "[parameters('staticWebAppName')]",
+              "location": "[parameters('rgLocation')]",
+              "sku": {
+                "name": "Standard",
+                "tier": "Standard"
+              },
+              "properties": {}
+            },
+            {
+              "properties": {
+                "lenses": {
+                  "0": {
+                    "order": 0,
+                    "parts": {
+                      "0": {
+                        "position": {
+                          "x": 0,
+                          "y": 0,
+                          "colSpan": 4,
+                          "rowSpan": 4
+                        },
+                        "metadata": {
+                          "inputs": [
+                            {
+                              "name": "resourceGroup",
+                              "isOptional": true
+                            },
+                            {
+                              "name": "id",
+                              "value": "[concat(subscription().id, '/resourceGroups/', parameters('rgName'))]",
+                              "isOptional": true
+                            }
+                          ],
+                          "type": "Extension/HubsExtension/PartType/ResourceGroupMapPinnedPart"
+                        }
+                      },
+                      "1": {
+                        "position": {
+                          "x": 4,
+                          "y": 0,
+                          "colSpan": 8,
+                          "rowSpan": 4
+                        },
+                        "metadata": {
+                          "inputs": [
+                            {
+                              "name": "options",
+                              "value": {
+                                "chart": {
+                                  "metrics": [
+                                    {
+                                      "resourceMetadata": {
+                                        "id": "[concat(subscription().id, '/resourceGroups/', parameters('rgName'), '/providers/Microsoft.Web/staticSites/', parameters('staticWebAppName'))]"
+                                      },
+                                      "name": "BytesSent",
+                                      "aggregationType": 1,
+                                      "namespace": "microsoft.web/staticsites",
+                                      "metricVisualization": {
+                                        "displayName": "Data Out",
+                                        "resourceDisplayName": "[parameters('rgName')]"
+                                      }
+                                    }
+                                  ],
+                                  "title": "Data out",
+                                  "titleKind": 2,
+                                  "visualization": {
+                                    "chartType": 2,
+                                    "legendVisualization": {
+                                      "isVisible": true,
+                                      "position": 2,
+                                      "hideSubtitle": false
+                                    },
+                                    "axisVisualization": {
+                                      "x": {
+                                        "isVisible": true,
+                                        "axisType": 2
+                                      },
+                                      "y": {
+                                        "isVisible": true,
+                                        "axisType": 1
+                                      }
+                                    }
+                                  },
+                                  "timespan": {
+                                    "relative": {
+                                      "duration": 3600000
+                                    },
+                                    "showUTCTime": false,
+                                    "grain": 1
+                                  }
+                                }
+                              },
+                              "isOptional": true
+                            },
+                            {
+                              "name": "sharedTimeRange",
+                              "isOptional": true
+                            }
+                          ],
+                          "type": "Extension/HubsExtension/PartType/MonitorChartPart",
+                          "settings": {
+                            "content": {
+                              "options": {
+                                "chart": {
+                                  "metrics": [
+                                    {
+                                      "resourceMetadata": {
+                                        "id": "[concat(subscription().id, '/resourceGroups/', parameters('rgName'), '/providers/Microsoft.Web/staticSites/', parameters('staticWebAppName'))]"
+                                      },
+                                      "name": "BytesSent",
+                                      "aggregationType": 1,
+                                      "namespace": "microsoft.web/staticsites",
+                                      "metricVisualization": {
+                                        "displayName": "Data Out",
+                                        "resourceDisplayName": "[parameters('rgName')]"
+                                      }
+                                    }
+                                  ],
+                                  "title": "Data out",
+                                  "titleKind": 2,
+                                  "visualization": {
+                                    "chartType": 2,
+                                    "legendVisualization": {
+                                      "isVisible": true,
+                                      "position": 2,
+                                      "hideSubtitle": false
+                                    },
+                                    "axisVisualization": {
+                                      "x": {
+                                        "isVisible": true,
+                                        "axisType": 2
+                                      },
+                                      "y": {
+                                        "isVisible": true,
+                                        "axisType": 1
+                                      }
+                                    },
+                                    "disablePinning": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "2": {
+                        "position": {
+                          "x": 4,
+                          "y": 4,
+                          "colSpan": 8,
+                          "rowSpan": 4
+                        },
+                        "metadata": {
+                          "inputs": [
+                            {
+                              "name": "options",
+                              "value": {
+                                "chart": {
+                                  "metrics": [
+                                    {
+                                      "resourceMetadata": {
+                                        "id": "[concat(subscription().id, '/resourceGroups/', parameters('rgName'), '/providers/Microsoft.Web/staticSites/', parameters('staticWebAppName'))]"
+                                      },
+                                      "name": "SiteHits",
+                                      "aggregationType": 1,
+                                      "namespace": "microsoft.web/staticsites",
+                                      "metricVisualization": {
+                                        "displayName": "SiteHits",
+                                        "resourceDisplayName": "[parameters('rgName')]"
+                                      }
+                                    }
+                                  ],
+                                  "title": "Site Hits",
+                                  "titleKind": 2,
+                                  "visualization": {
+                                    "chartType": 2,
+                                    "legendVisualization": {
+                                      "isVisible": true,
+                                      "position": 2,
+                                      "hideSubtitle": false
+                                    },
+                                    "axisVisualization": {
+                                      "x": {
+                                        "isVisible": true,
+                                        "axisType": 2
+                                      },
+                                      "y": {
+                                        "isVisible": true,
+                                        "axisType": 1
+                                      }
+                                    }
+                                  },
+                                  "timespan": {
+                                    "relative": {
+                                      "duration": 14400000
+                                    },
+                                    "showUTCTime": false,
+                                    "grain": 1
+                                  }
+                                }
+                              },
+                              "isOptional": true
+                            },
+                            {
+                              "name": "sharedTimeRange",
+                              "isOptional": true
+                            }
+                          ],
+                          "type": "Extension/HubsExtension/PartType/MonitorChartPart",
+                          "settings": {
+                            "content": {
+                              "options": {
+                                "chart": {
+                                  "metrics": [
+                                    {
+                                      "resourceMetadata": {
+                                        "id": "[concat(subscription().id, '/resourceGroups/', parameters('rgName'), '/providers/Microsoft.Web/staticSites/', parameters('staticWebAppName'))]"
+                                      },
+                                      "name": "SiteHits",
+                                      "aggregationType": 1,
+                                      "namespace": "microsoft.web/staticsites",
+                                      "metricVisualization": {
+                                        "displayName": "SiteHits",
+                                        "resourceDisplayName": "[parameters('rgName')]"
+                                      }
+                                    }
+                                  ],
+                                  "title": "Site Hits",
+                                  "titleKind": 2,
+                                  "visualization": {
+                                    "chartType": 2,
+                                    "legendVisualization": {
+                                      "isVisible": true,
+                                      "position": 2,
+                                      "hideSubtitle": false
+                                    },
+                                    "axisVisualization": {
+                                      "x": {
+                                        "isVisible": true,
+                                        "axisType": 2
+                                      },
+                                      "y": {
+                                        "isVisible": true,
+                                        "axisType": 1
+                                      }
+                                    },
+                                    "disablePinning": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "metadata": {
+                  "model": {
+                    "timeRange": {
+                      "value": {
+                        "relative": {
+                          "duration": 4,
+                          "timeUnit": 1
+                        }
+                      },
+                      "type": "MsPortalFx.Composition.Configuration.ValueTypes.TimeRange"
+                    },
+                    "filters": {
+                      "value": {
+                        "MsPortalFx_TimeRange": {
+                          "model": {
+                            "format": "local",
+                            "granularity": "auto",
+                            "relative": "12h"
+                          },
+                          "displayCache": {
+                            "name": "Local Time",
+                            "value": "Past 12 hours"
+                          }
+                        }
+                      }
+                    },
+                    "filterLocale": {
+                      "value": "en-us"
+                    }
+                  }
+                }
+              },
+              "name": "[parameters('rgName')]",
+              "type": "Microsoft.Portal/dashboards",
+              "location": "[parameters('rgLocation')]",
+              "tags": {
+                "hidden-title": "[parameters('rgName')]"
+              },
+              "apiVersion": "2015-08-01-preview"
+            }
+          ],
+          "outputs": {}
+        }
+      }
+    }
+  ]
+}

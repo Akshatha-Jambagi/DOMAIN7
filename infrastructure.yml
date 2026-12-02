@@ -1,0 +1,119 @@
+trigger:
+  branches:
+    include:
+    - master
+  paths:
+    exclude:
+    - README.md
+    include:
+    - pipelines/arm/*
+
+pr:
+  branches:
+    include:
+    - master
+  paths:
+    exclude:
+    - README.md
+    include:
+    - pipelines/arm/*
+    - pipelines/infrastructure.yml
+
+pool:
+  name: Hosted Windows 2019 with VS2019
+  demands: azureps
+
+variables:
+  Major: 1
+  Minor: 0
+  PrNumber: $(System.PullRequest.PullRequestNumber)
+  PrPatch: $[counter(variables['System.PullRequest.PullRequestNumber'], 0)]
+  Version: ''
+  UrlEncodedBuildNumber: ''
+
+steps:
+- task: PowerShell@2
+  displayName: 'Add PR build tag'
+  inputs:
+    targetType: 'inline'
+    script: 'Write-Host "##vso[build.addbuildtag]PR"'
+  condition: and(succeeded(), ne(variables['Build.SourceBranch'], 'refs/heads/master'))
+
+- task: Bash@3
+  displayName: 'Determine PR Version'
+  inputs:
+      targetType: inline
+      script: echo "##vso[task.setvariable variable=Version]$(Major).$(Minor).0-Pr$(PrNumber)+$(PrPatch)"
+  condition: and(succeeded(), ne(variables['Build.SourceBranch'], 'refs/heads/master'))
+    
+- task: Bash@3
+  displayName: 'Determine MASTER Version'
+  inputs:
+    targetType: inline
+    script: echo "##vso[task.setvariable variable=Version]$(Major).$(Minor).$(PrPatch)"
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'))
+    
+- task: Bash@3
+  inputs:
+    targetType: inline
+    script: |
+      echo "The version is: $(Version)"
+      echo "##vso[Build.UpdateBuildNumber]$(Version)"
+  displayName: 'Set build version.'
+
+- task: AzureFileCopy@3
+  displayName: 'Copy files to storage account'
+  inputs:
+    SourcePath: '$(System.DefaultWorkingDirectory)/pipelines/arm'
+    additionalArgumentsForBlobCopy: '/Y /Pattern:*.json'
+    azureSubscription: 'Arm-Templates'
+    Destination: 'AzureBlob'
+    storage: 'brightdeploytemplates'
+    ContainerName: 'arm-templates'
+    BlobPrefix: 'hr-web/$(Build.BuildNumber)'
+
+- task: AzureResourceManagerTemplateDeployment@3
+  displayName: 'Validate deployment templates (E2E)'
+  inputs:
+    deploymentScope: 'Subscription'
+    azureResourceManagerConnection: 'Arm-Templates'
+    subscriptionId: '6d00831d-fe79-4ad0-8627-f1d4458bb32a'
+    location: 'West Europe'
+    templateLocation: 'URL of the file'
+    csmFileLink: 'https://brightdeploytemplates.blob.core.windows.net/arm-templates/hr-web/$(Build.BuildNumber)/deployment.json'
+    csmParametersFileLink: 'https://brightdeploytemplates.blob.core.windows.net/arm-templates/hr-web/$(Build.BuildNumber)/e2e.parameters.json'
+    deploymentMode: 'Validation'
+
+- task: AzureResourceManagerTemplateDeployment@3
+  displayName: 'Validate deployment templates (Sandbox)'
+  inputs:
+    deploymentScope: 'Subscription'
+    azureResourceManagerConnection: 'Arm-Templates'
+    subscriptionId: '6d00831d-fe79-4ad0-8627-f1d4458bb32a'
+    location: 'West Europe'
+    templateLocation: 'URL of the file'
+    csmFileLink: 'https://brightdeploytemplates.blob.core.windows.net/arm-templates/hr-web/$(Build.BuildNumber)/deployment.json'
+    csmParametersFileLink: 'https://brightdeploytemplates.blob.core.windows.net/arm-templates/hr-web/$(Build.BuildNumber)/sandbox.parameters.json'
+    deploymentMode: 'Validation'
+
+- task: AzureResourceManagerTemplateDeployment@3
+  displayName: 'Validate deployment templates (Production)'
+  inputs:
+    deploymentScope: 'Subscription'
+    azureResourceManagerConnection: 'Arm-Templates'
+    subscriptionId: '6d00831d-fe79-4ad0-8627-f1d4458bb32a'
+    location: 'West Europe'
+    templateLocation: 'URL of the file'
+    csmFileLink: 'https://brightdeploytemplates.blob.core.windows.net/arm-templates/hr-web/$(Build.BuildNumber)/deployment.json'
+    csmParametersFileLink: 'https://brightdeploytemplates.blob.core.windows.net/arm-templates/hr-web/$(Build.BuildNumber)/production.parameters.json'
+    deploymentMode: 'Validation'
+
+- task: CopyFiles@2
+  displayName: 'Stage files'
+  inputs:
+    SourceFolder: '$(System.DefaultWorkingDirectory)/pipelines/arm'
+    Contents: '**.json'
+    TargetFolder: $(Build.ArtifactStagingDirectory)
+
+- task: PublishBuildArtifacts@1
+  displayName: 'Publish artifacts'

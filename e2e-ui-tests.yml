@@ -1,0 +1,229 @@
+trigger: none
+pr: none
+
+# Cron times are UTC: 06:00 is 06:00 GMT / 07:00 BST, so results are ready before the working day.
+# always: true runs even without new commits, because the sandbox changes independently of this repo.
+schedules:
+  - cron: '0 6 * * 1-5'
+    displayName: Weekday morning smoke run
+    branches:
+      include:
+        - master
+    always: true
+
+parameters:
+  - name: repeatEach
+    displayName: Run each test N times
+    type: number
+    default: 1
+  - name: retries
+    displayName: Retries per failed test (set 0 for stability runs)
+    type: number
+    default: 1
+  # Passed to --grep with \b appended, so @smoke doesn't also match @smokeAU. Use | for several, e.g. @smoke|@pcla
+  - name: tags
+    displayName: Tags to run (e.g. @smoke, @a11y, @pcla, or @smoke|@pcla)
+    type: string
+    default: '@smoke'
+  # Defaults match playwright.config.ts. Raise these for slower runs, e.g. @pcla against AU.
+  - name: testTimeoutSeconds
+    displayName: Timeout per test, in seconds
+    type: number
+    default: 120
+  - name: expectTimeoutSeconds
+    displayName: Timeout per expect assertion, in seconds
+    type: number
+    default: 30
+  # Always set, because bright-playwright-common falls back to SANDBOX while companyConfig.ts falls back to e2e, and the
+  # mismatch creates companies that e2e-api rejects. Uppercased when passed on, because the package checks for exactly 'E2E'.
+  - name: environment
+    displayName: ENVIRONMENT (e.g. E2E, SANDBOX, QA07)
+    type: string
+    default: E2E
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  # npm's download cache, restored and saved by each job's Cache@2 step so npm ci doesn't re-download every package
+  npm_config_cache: $(Pipeline.Workspace)/.npm
+  # Set as a pipeline variable rather than in each step's env, because a variable of the same name defined in the
+  # pipeline's UI settings replaces a step's env value, while a variable defined here takes priority over the UI one
+  ENVIRONMENT: ${{ upper(trim(parameters.environment)) }}
+
+stages:
+  - stage: UiTests
+    displayName: UI Tests
+    jobs:
+      - job: LintAndTypecheck
+        displayName: Lint and type check
+        container:
+          image: mcr.microsoft.com/playwright:v1.62.1-jammy
+        steps:
+          - checkout: self
+          - task: npmAuthenticate@0
+            displayName: 'npm authenticate'
+            inputs:
+              workingFile: playwright/.npmrc
+          - task: Cache@2
+            displayName: 'Cache npm packages'
+            inputs:
+              key: 'npm | "$(Agent.OS)" | playwright/package-lock.json'
+              restoreKeys: |
+                npm | "$(Agent.OS)"
+              path: $(npm_config_cache)
+          - script: npm ci
+            workingDirectory: playwright
+            displayName: 'Install dependencies'
+          - script: npm run lint
+            workingDirectory: playwright
+            displayName: 'Lint'
+          - script: npm run typecheck
+            workingDirectory: playwright
+            displayName: 'Type check'
+            condition: succeededOrFailed()
+
+      - job: RunE2ETests
+        displayName: Run E2E tests
+        timeoutInMinutes: 360
+        strategy:
+          parallel: 6
+        container:
+          image: mcr.microsoft.com/playwright:v1.62.1-jammy
+        steps:
+          - checkout: self
+          # bright-playwright-common prefers API_URL / API_V1_URL / API_IDENTITY_URL over ENVIRONMENT, and Azure exposes
+          # non-secret pipeline variables as env vars, so show which hosts this run will actually use
+          - script: |
+              echo "Running tests against URL: $(BASE_URL)"
+              echo "ENVIRONMENT: $ENVIRONMENT"
+              echo "API_URL: ${API_URL:-<not set, derived from ENVIRONMENT>}"
+              echo "API_V1_URL: ${API_V1_URL:-<not set, derived from ENVIRONMENT>}"
+              echo "API_IDENTITY_URL: ${API_IDENTITY_URL:-<not set, derived from ENVIRONMENT>}"
+            displayName: 'Echo test URLs'
+            env:
+              API_IDENTITY_URL: $(API_IDENTITY_URL)
+          - task: npmAuthenticate@0
+            displayName: 'npm authenticate'
+            inputs:
+              workingFile: playwright/.npmrc
+          - task: Cache@2
+            displayName: 'Cache npm packages'
+            inputs:
+              key: 'npm | "$(Agent.OS)" | playwright/package-lock.json'
+              restoreKeys: |
+                npm | "$(Agent.OS)"
+              path: $(npm_config_cache)
+          - script: |
+              which node npm
+              node --version
+              npm --version
+              npm ci
+            workingDirectory: playwright
+            displayName: 'Install dependencies'
+          - script: |
+              npx playwright test \
+                --grep "($TEST_TAGS)\b" \
+                --repeat-each=${{ parameters.repeatEach }} \
+                --retries=${{ parameters.retries }} \
+                --global-timeout=0 \
+                --reporter=blob,list \
+                --shard=$(System.JobPositionInPhase)/$(System.TotalJobsInPhase)
+            timeoutInMinutes: 0
+            workingDirectory: playwright
+            displayName: 'Run Playwright tests'
+            env:
+              # Read from the environment rather than inlined, so the shell never parses the parameter's value
+              TEST_TAGS: ${{ parameters.tags }}
+              TEST_TIMEOUT_SECONDS: ${{ parameters.testTimeoutSeconds }}
+              EXPECT_TIMEOUT_SECONDS: ${{ parameters.expectTimeoutSeconds }}
+              BASE_URL:  $(BASE_URL)
+              BASE_API_URL: $(BASE_API_URL)
+              PASSWORD: $(COMMON_PASSWORD)
+              ACCESS_TOKEN_CLIENT_ID: $(ACCESS_TOKEN_CLIENT_ID)
+              ACCESS_TOKEN_CLIENT_SECRET: $(ACCESS_TOKEN_CLIENT_SECRET)
+              ACCESS_TOKEN_GRANT_TYPE: $(ACCESS_TOKEN_GRANT_TYPE)
+              API_IDENTITY_URL: $(API_IDENTITY_URL)
+              CLIENT_ID: $(CLIENT_ID)
+              CLIENT_SECRET: $(CLIENT_SECRET)
+              GRANT_TYPE: $(GRANT_TYPE)
+              CACHE_COMPANY: 'true'
+              SCOPE: $(SCOPE)
+              # Accessibility audit (tags: @a11y). The key is a secret, so it has to be mapped here. If either is unset
+              # the audit still runs, without reporting.
+              LIGHTHOUSE_API_URL: $(LIGHTHOUSE_API_URL)
+              LIGHTHOUSE_DASHBOARD_API_KEY: $(LIGHTHOUSE_DASHBOARD_API_KEY)
+              # Matches the browser's timezoneId in playwright.config.ts, so dates computed in Node agree with the app
+              TZ: 'Europe/London'
+          # The blob report includes traces, videos and screenshots, so it's the only artifact each shard needs
+          - task: PublishPipelineArtifact@1
+            displayName: 'Publish blob report'
+            condition: succeededOrFailed()
+            inputs:
+              targetPath: 'playwright/blob-report'
+              artifact: 'blob-report-shard-$(System.JobPositionInPhase)'
+
+      - job: MergeReports
+        displayName: Merge test reports
+        dependsOn: RunE2ETests
+        condition: succeededOrFailed()
+        container:
+          image: mcr.microsoft.com/playwright:v1.62.1-jammy
+        steps:
+          - checkout: self
+          - task: npmAuthenticate@0
+            displayName: 'npm authenticate'
+            inputs:
+              workingFile: playwright/.npmrc
+          - task: Cache@2
+            displayName: 'Cache npm packages'
+            inputs:
+              key: 'npm | "$(Agent.OS)" | playwright/package-lock.json'
+              restoreKeys: |
+                npm | "$(Agent.OS)"
+              path: $(npm_config_cache)
+          - script: npm ci
+            workingDirectory: playwright
+            displayName: 'Install dependencies'
+          - task: DownloadPipelineArtifact@2
+            displayName: 'Download blob reports'
+            inputs:
+              buildType: current
+              itemPattern: 'blob-report-shard-*/**'
+              targetPath: '$(Pipeline.Workspace)/blob-reports'
+          - script: |
+              mkdir -p $(Pipeline.Workspace)/all-blob-reports
+              find $(Pipeline.Workspace)/blob-reports -name '*.zip' -exec cp {} $(Pipeline.Workspace)/all-blob-reports/ \;
+              npx playwright merge-reports --reporter=html,junit,json $(Pipeline.Workspace)/all-blob-reports
+            workingDirectory: playwright
+            displayName: 'Merge reports'
+            env:
+              PLAYWRIGHT_HTML_OPEN: never
+              PLAYWRIGHT_HTML_OUTPUT_DIR: $(Pipeline.Workspace)/merged-report/html
+              PLAYWRIGHT_JUNIT_OUTPUT_FILE: $(Pipeline.Workspace)/merged-report/results.xml
+              PLAYWRIGHT_JSON_OUTPUT_FILE: $(Pipeline.Workspace)/merged-report/results.json
+          # JUnit counts a test that passed on retry as passed, so list flaky tests separately: on the run's Extensions
+          # tab and as flakiness-report.md in the merged-report artifact. --experimental-strip-types lets the image's
+          # Node 22 run the TypeScript script directly.
+          - script: |
+              node --experimental-strip-types scripts/flakiness-report.mts \
+                $(Pipeline.Workspace)/merged-report/results.json \
+                --out $(Pipeline.Workspace)/merged-report/flakiness-report.md
+              echo "##vso[task.uploadsummary]$(Pipeline.Workspace)/merged-report/flakiness-report.md"
+            workingDirectory: playwright
+            displayName: 'Flakiness report'
+            condition: succeededOrFailed()
+          - task: PublishTestResults@2
+            displayName: 'Publish Test Results'
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: 'JUnit'
+              testResultsFiles: '$(Pipeline.Workspace)/merged-report/results.xml'
+              failTaskOnFailedTests: true
+              testRunTitle: 'Playwright Test Results'
+          - task: PublishPipelineArtifact@1
+            displayName: 'Publish merged report'
+            condition: succeededOrFailed()
+            inputs:
+              targetPath: '$(Pipeline.Workspace)/merged-report'
+              artifact: 'merged-report'
