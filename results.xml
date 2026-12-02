@@ -1,0 +1,209 @@
+<testsuites id="" name="" tests="49" failures="0" skipped="0" errors="1" time="263.453576">
+<testsuite name="company.setup.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="setup-UK" tests="1" failures="0" skipped="0" time="0.002" errors="0">
+<testcase name="create company" classname="company.setup.ts" time="0.002">
+<system-out>
+<![CDATA[[Company Cache] Using existing cached company for company-e2e-sandbox-app.brighthr.com-UK
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="UK/absence/annualLeaveApproval.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="1" failures="0" skipped="0" time="8.709" errors="0">
+<testcase name="Annual leave requests › An admin approves an employee&apos;s leave request" classname="UK/absence/annualLeaveApproval.spec.ts" time="8.709">
+</testcase>
+</testsuite>
+<testsuite name="UK/absence/sickness.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="1" failures="0" skipped="0" time="8.217" errors="0">
+<testcase name="Sickness › An admin requests a fit note for a sickness" classname="UK/absence/sickness.spec.ts" time="8.217">
+</testcase>
+</testsuite>
+<testsuite name="UK/calendar/absenceDayDetails.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="2" failures="0" skipped="0" time="14.603" errors="0">
+<testcase name="Absence Day Details with a seeded sickness › Opening a day with a sickness shows its entry, notes and a link to the employee" classname="UK/calendar/absenceDayDetails.spec.ts" time="7.455">
+</testcase>
+<testcase name="Absence Day Details with a seeded sickness › Filtering by sickness keeps the seeded sickness on the calendar" classname="UK/calendar/absenceDayDetails.spec.ts" time="7.148">
+</testcase>
+</testsuite>
+<testsuite name="UK/calendar/calendarNavigation.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="1" failures="0" skipped="0" time="5.51" errors="0">
+<testcase name="Calendar opens › The Calendar tab opens in month view on this month, with the legend" classname="UK/calendar/calendarNavigation.spec.ts" time="5.51">
+</testcase>
+</testsuite>
+<testsuite name="UK/calendar/pendingRequests.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="1" failures="0" skipped="0" time="10.104" errors="0">
+<testcase name="Pending requests: approving overtime › An admin approves an employee&apos;s overtime as TOIL" classname="UK/calendar/pendingRequests.spec.ts" time="10.104">
+<system-out>
+<![CDATA[[POST] https://e2e-api.brighthr.com/overtime/employee/3281644/logged returned 201 (expected 200) at 2026-12-02 10:49
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="UK/dashboard/dashboard.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="5" failures="0" skipped="0" time="31.077" errors="0">
+<testcase name="UK Dashboard › An admin sees the dashboard heading, tiles and tabs" classname="UK/dashboard/dashboard.spec.ts" time="4.117">
+</testcase>
+<testcase name="UK Dashboard › An admin opens the header and navigation panels" classname="UK/dashboard/dashboard.spec.ts" time="4.968">
+</testcase>
+<testcase name="UK Dashboard › Main navigation links open their pages" classname="UK/dashboard/dashboard.spec.ts" time="8.234">
+</testcase>
+<testcase name="UK Dashboard › An admin logs out from the header" classname="UK/dashboard/dashboard.spec.ts" time="4.192">
+</testcase>
+<testcase name="UK Dashboard › Absence quick actions open their pages" classname="UK/dashboard/dashboard.spec.ts" time="9.566">
+</testcase>
+</testsuite>
+<testsuite name="UK/documents/readReceipts.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="2" failures="0" skipped="0" time="130.28" errors="1">
+<testcase name="Document read receipts › as an admin › An admin asks an employee for a read receipt on a document" classname="UK/documents/readReceipts.spec.ts" time="123.991">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../test-results/documents-readReceipts-Doc-8abeb--read-receipt-on-a-document-UK/test-failed-1.png]]
+
+[[ATTACHMENT|../test-results/documents-readReceipts-Doc-8abeb--read-receipt-on-a-document-UK/video.webm]]
+
+[[ATTACHMENT|../test-results/documents-readReceipts-Doc-8abeb--read-receipt-on-a-document-UK/error-context.md]]
+]]>
+</system-out>
+<error message="Test timeout of 120000ms exceeded." type="Error">
+<![CDATA[  [UK] › UK/documents/readReceipts.spec.ts:19:7 › Document read receipts › as an admin › An admin asks an employee for a read receipt on a document @smoke @regression › Ask the employee for a read receipt from the document's settings 
+
+    Test timeout of 120000ms exceeded.
+
+    Error: locator.click: Test timeout of 120000ms exceeded.
+    Call log:
+      - waiting for getByTestId('checkboxLabel').filter({ has: getByTestId('readreceipt3281645') })
+
+
+       at ../pages/documents.page.ts:163
+
+      161 | 			.getByTestId('checkboxLabel')
+      162 | 			.filter({ has: this.page.getByTestId(`readreceipt${employeeId}`) })
+    > 163 | 			.click();
+          | 			 ^
+      164 | 		await this.saveDocumentOptionsButton.click();
+      165 | 	}
+      166 |
+        at DocumentsPage.requestReadReceiptFrom (/Users/ryan.butler/Code/WebApp/playwright/pages/documents.page.ts:163:5)
+        at /Users/ryan.butler/Code/WebApp/playwright/tests/UK/documents/readReceipts.spec.ts:24:5
+        at /Users/ryan.butler/Code/WebApp/playwright/tests/UK/documents/readReceipts.spec.ts:22:4
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../test-results/documents-readReceipts-Doc-8abeb--read-receipt-on-a-document-UK/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    ../test-results/documents-readReceipts-Doc-8abeb--read-receipt-on-a-document-UK/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../test-results/documents-readReceipts-Doc-8abeb--read-receipt-on-a-document-UK/error-context.md
+]]>
+</error>
+</testcase>
+<testcase name="Document read receipts › as an employee › An employee downloads a document they were asked to read, which sends the read receipt" classname="UK/documents/readReceipts.spec.ts" time="6.289">
+<system-out>
+<![CDATA[[PUT] https://e2e-api.brighthr.com/document/c8a09481-c9b5-4cfe-be2b-cd4495490fdc/ReadReceipt returned 204 (expected 200) at 2026-12-02 10:49
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="UK/employee-profile/absence.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="3" failures="0" skipped="0" time="29.45" errors="0">
+<testcase name="Employee profile: adding absence › An admin adds annual leave for an employee, and it is saved" classname="UK/employee-profile/absence.spec.ts" time="10.995">
+</testcase>
+<testcase name="Employee profile: adding absence › An admin adds sickness for an employee, and it is saved" classname="UK/employee-profile/absence.spec.ts" time="8.549">
+</testcase>
+<testcase name="Employee profile: adding absence › An admin adds lateness for an employee, and it is saved" classname="UK/employee-profile/absence.spec.ts" time="9.906">
+</testcase>
+</testsuite>
+<testsuite name="UK/employee-profile/addEmployee.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="1" failures="0" skipped="0" time="13.748" errors="0">
+<testcase name="Add Employee UK › An admin adds an employee through bulk add onto a sickness entitlement pattern, with its full allowance" classname="UK/employee-profile/addEmployee.spec.ts" time="13.748">
+</testcase>
+</testsuite>
+<testsuite name="UK/employee-profile/documents.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="1" failures="0" skipped="0" time="8.106" errors="0">
+<testcase name="Employee profile: documents › An admin uploads a document to an employee’s profile, and can select it to download" classname="UK/employee-profile/documents.spec.ts" time="8.106">
+</testcase>
+</testsuite>
+<testsuite name="UK/employee-profile/emergencyContacts.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="1" failures="0" skipped="0" time="14.705" errors="0">
+<testcase name="Employee profile: emergency contacts › An admin adds, changes and removes an employee’s emergency contact" classname="UK/employee-profile/emergencyContacts.spec.ts" time="14.705">
+</testcase>
+</testsuite>
+<testsuite name="UK/employee-profile/employment.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="2" failures="0" skipped="0" time="21.791" errors="0">
+<testcase name="Employee profile: employment information › An admin changes an employee’s role, and it is saved" classname="UK/employee-profile/employment.spec.ts" time="12.423">
+</testcase>
+<testcase name="Employee profile: employment information › An admin changes an employee’s salary, and it is saved and has a history" classname="UK/employee-profile/employment.spec.ts" time="9.368">
+</testcase>
+</testsuite>
+<testsuite name="UK/employee-profile/notes.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="1" failures="0" skipped="0" time="7.916" errors="0">
+<testcase name="Employee profile: notes › An admin adds a note to an employee’s profile, and it is still there after a reload" classname="UK/employee-profile/notes.spec.ts" time="7.916">
+</testcase>
+</testsuite>
+<testsuite name="UK/employee-profile/overtime.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="1" failures="0" skipped="0" time="9.66" errors="0">
+<testcase name="Employee profile: overtime as TOIL › An admin logs overtime as TOIL, and it adds to the TOIL balance" classname="UK/employee-profile/overtime.spec.ts" time="9.66">
+</testcase>
+</testsuite>
+<testsuite name="UK/employee-profile/permissions.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="2" failures="0" skipped="0" time="15.138" errors="0">
+<testcase name="Employee profile: what an admin can do on their own profile and on another’s › An admin can’t see notes, termination or deletion on their own profile, but can on an employee’s" classname="UK/employee-profile/permissions.spec.ts" time="7.633">
+</testcase>
+<testcase name="Employee profile: what an admin can do on their own profile and on another’s › An admin sets an employee’s working status from their profile" classname="UK/employee-profile/permissions.spec.ts" time="7.505">
+</testcase>
+</testsuite>
+<testsuite name="UK/employee-profile/personalDetails.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="2" failures="0" skipped="0" time="18.881" errors="0">
+<testcase name="Employee profile: personal and contact details › An admin changes an employee’s contact information, and it is saved" classname="UK/employee-profile/personalDetails.spec.ts" time="8.165">
+</testcase>
+<testcase name="Employee profile: personal and contact details › An admin changes an employee’s personal information, and it is saved" classname="UK/employee-profile/personalDetails.spec.ts" time="10.716">
+</testcase>
+</testsuite>
+<testsuite name="UK/employee-profile/termination.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="2" failures="0" skipped="0" time="19.682" errors="0">
+<testcase name="Employee profile: termination and deleting the employee record › An admin schedules an employee’s termination" classname="UK/employee-profile/termination.spec.ts" time="10.604">
+</testcase>
+<testcase name="Employee profile: termination and deleting the employee record › An admin calculates an employee’s remaining holiday entitlement" classname="UK/employee-profile/termination.spec.ts" time="9.078">
+</testcase>
+</testsuite>
+<testsuite name="UK/manage-teams/employeeDirectory.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="2" failures="0" skipped="0" time="10.987" errors="0">
+<testcase name="Employee directory › Searching by employee name shows that employee" classname="UK/manage-teams/employeeDirectory.spec.ts" time="6.226">
+</testcase>
+<testcase name="Employee directory › Filtering by team shows only that team&apos;s members" classname="UK/manage-teams/employeeDirectory.spec.ts" time="4.761">
+</testcase>
+</testsuite>
+<testsuite name="UK/manage-teams/manageTeams.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="3" failures="0" skipped="0" time="16.445" errors="0">
+<testcase name="Manage teams › An admin creates a team with an employee" classname="UK/manage-teams/manageTeams.spec.ts" time="5.182">
+</testcase>
+<testcase name="Manage teams › An admin renames a team, and it keeps its member" classname="UK/manage-teams/manageTeams.spec.ts" time="5.841">
+</testcase>
+<testcase name="Manage teams › An admin deletes a team, and it is no longer offered as a team filter" classname="UK/manage-teams/manageTeams.spec.ts" time="5.422">
+</testcase>
+</testsuite>
+<testsuite name="UK/reports/reportsAccess.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="2" failures="0" skipped="0" time="8.684" errors="0">
+<testcase name="Reports access › An admin can open the report library and the employee details report" classname="UK/reports/reportsAccess.spec.ts" time="3.487">
+</testcase>
+<testcase name="Reports access › An employee is shown Page not found for every reports page" classname="UK/reports/reportsAccess.spec.ts" time="5.197">
+</testcase>
+</testsuite>
+<testsuite name="UK/rotas/rotas.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="8" failures="0" skipped="0" time="77.079" errors="0">
+<testcase name="Rotas › An admin edits a shift and reassigns it to another employee" classname="UK/rotas/rotas.spec.ts" time="10.914">
+</testcase>
+<testcase name="Rotas › An admin deletes an employee&apos;s shifts" classname="UK/rotas/rotas.spec.ts" time="10.356">
+</testcase>
+<testcase name="Rotas › An admin copies an employee&apos;s shifts to another employee" classname="UK/rotas/rotas.spec.ts" time="9.627">
+</testcase>
+<testcase name="Rotas › An admin switches a rota to the timeline view" classname="UK/rotas/rotas.spec.ts" time="7.626">
+</testcase>
+<testcase name="Rotas › An admin switches a rota to the drag and drop view" classname="UK/rotas/rotas.spec.ts" time="8.629">
+</testcase>
+<testcase name="Rotas › An admin adds an open shift to a rota" classname="UK/rotas/rotas.spec.ts" time="9.778">
+</testcase>
+<testcase name="Rotas › An admin unpublishes a rota" classname="UK/rotas/rotas.spec.ts" time="9.104">
+</testcase>
+<testcase name="Rotas › An admin creates a rota by copying an existing one, and publishes it" classname="UK/rotas/rotas.spec.ts" time="11.045">
+</testcase>
+</testsuite>
+<testsuite name="UK/settings/permissions.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="1" failures="0" skipped="0" time="5.746" errors="0">
+<testcase name="Permissions settings › An admin makes an employee a manager" classname="UK/settings/permissions.spec.ts" time="5.746">
+</testcase>
+</testsuite>
+<testsuite name="UK/time-tracking/webClockIn.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="1" failures="0" skipped="0" time="7.16" errors="0">
+<testcase name="Employee web clocking › Employee clocks themselves in and out from the dashboard" classname="UK/time-tracking/webClockIn.spec.ts" time="7.16">
+</testcase>
+</testsuite>
+<testsuite name="UK/time-tracking/whosIn.spec.ts" timestamp="2026-12-02T10:48:54.742Z" hostname="UK" tests="2" failures="0" skipped="0" time="17.074" errors="0">
+<testcase name="Who&apos;s In › An admin clocks an employee in at a location" classname="UK/time-tracking/whosIn.spec.ts" time="7.866">
+</testcase>
+<testcase name="Who&apos;s In › An admin clocks out an employee who is clocked in" classname="UK/time-tracking/whosIn.spec.ts" time="9.208">
+<system-out>
+<![CDATA[[POST] https://sandbox-api.brighthr.com//v1/blip/clocking/clockin returned 201 (expected 200) at 2026-12-02 10:53
+]]>
+</system-out>
+</testcase>
+</testsuite>
+</testsuites>
